@@ -1,12 +1,66 @@
 {
   "legionary": {
     "name": "Легионер",
+    "icon": "Л",
     "hp": 100,
     "attack": 30,
-    "defense": 10,
+    "defense": 12,
     "moveRange": 3,
     "attackRange": 1,
-    "sprite": "legionary",
-    "description": "Тяжёлая пехота ближнего боя"
+    "minRange": 1,
+    "canAttackAfterMove": true,
+    "pilum": { "range": 2, "damage": 25 },
+    "description": "Тяжёлая пехота. Один пилум на дистанцию 2, потом только ближний бой."
+  },
+  "archer": {
+    "name": "Лучник",
+    "icon": "Лк",
+    "hp": 70,
+    "attack": 20,
+    "defense": 6,
+    "moveRange": 3,
+    "attackRange": 3,
+    "minRange": 1,
+    "canAttackAfterMove": true,
+    "rangedAttack": 35,
+    "meleeAttack": 15,
+    "description": "Лук на 2–3 клетки (урон 35), вплотную — меч (урон 15)."
+  },
+  "spearman": {
+    "name": "Копейщик",
+    "icon": "К",
+    "hp": 90,
+    "attack": 28,
+    "defense": 14,
+    "moveRange": 3,
+    "attackRange": 1,
+    "minRange": 1,
+    "canAttackAfterMove": true,
+    "description": "Копьё и щит. Крепкая оборона, ближний бой."
+  },
+  "cavalry": {
+    "name": "Кавалерия",
+    "icon": "Кв",
+    "hp": 110,
+    "attack": 38,
+    "defense": 10,
+    "moveRange": 5,
+    "attackRange": 1,
+    "minRange": 1,
+    "canAttackAfterMove": true,
+    "description": "Быстрая и сильная, но хрупкая. Только ближний бой."
+  },
+  "ballista": {
+    "name": "Баллиста",
+    "icon": "Б",
+    "hp": 60,
+    "attack": 45,
+    "defense": 4,
+    "moveRange": 1,
+    "attackRange": 5,
+    "minRange": 2,
+    "canAttackAfterMove": false,
+    "rangedAttack": 45,
+    "description": "Осадное орудие. Дистанция 2–5, вплотную не бьёт. После хода атаковать нельзя."
   }
 }

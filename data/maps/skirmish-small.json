@@ -6,8 +6,14 @@
   "seed": "skirmish-1",
   "units": [
     { "id": "b1", "type": "legionary", "faction": "blue", "col": 1, "row": 3 },
-    { "id": "b2", "type": "legionary", "faction": "blue", "col": 2, "row": 4 },
-    { "id": "r1", "type": "legionary", "faction": "red", "col": 10, "row": 3 },
-    { "id": "r2", "type": "legionary", "faction": "red", "col": 9, "row": 4 }
+    { "id": "b2", "type": "archer",    "faction": "blue", "col": 2, "row": 2 },
+    { "id": "b3", "type": "spearman",  "faction": "blue", "col": 2, "row": 4 },
+    { "id": "b4", "type": "cavalry",   "faction": "blue", "col": 1, "row": 5 },
+    { "id": "b5", "type": "ballista",  "faction": "blue", "col": 0, "row": 4 },
+    { "id": "r1", "type": "legionary", "faction": "red",  "col": 10, "row": 3 },
+    { "id": "r2", "type": "archer",    "faction": "red",  "col": 9, "row": 2 },
+    { "id": "r3", "type": "spearman",  "faction": "red",  "col": 9, "row": 4 },
+    { "id": "r4", "type": "cavalry",   "faction": "red",  "col": 10, "row": 5 },
+    { "id": "r5", "type": "ballista",  "faction": "red",  "col": 11, "row": 4 }
   ]
 }

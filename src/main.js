@@ -1,13 +1,12 @@
 // Точка входа: связывает движок, рендер и UI.
 import { Engine } from './core/engine.js';
-import { Renderer, SpriteLoader } from './render/renderer.js';
-import { runAITurn, runAIStep, AI_LEVELS } from './core/ai.js';
+import { Renderer } from './render/renderer.js';
+import { runAIStep } from './core/ai.js';
 import { makeRng } from './core/rng.js';
 
 const state = {
   engine: null,
   renderer: null,
-  sprites: new SpriteLoader(),
   aiLevel: 'medium',
   aiBusy: false,
   aiSpeedMs: 420,
@@ -15,21 +14,17 @@ const state = {
   mapConfig: null,
 };
 
-// ── Загрузка данных ──
 async function fetchJson(url) {
   const r = await fetch(url);
-  if (!r.ok) throw new Error(`fetch ${url}: ${r.status}`);
+  if (!r.ok) throw new Error('fetch ' + url + ': ' + r.status);
   return r.json();
 }
 
 async function loadAssets() {
-  state.sprites.load('legionary_blue', 'assets/sprites/legionary_blue_sprite.png');
-  state.sprites.load('legionary_red', 'assets/sprites/legionary_red_sprite.png');
   state.unitTypes = await fetchJson('data/units.json');
   state.mapConfig = await fetchJson('data/maps/skirmish-small.json');
 }
 
-// ── Инициализация игры ──
 function startGame(mapConfig) {
   const cfg = mapConfig || state.mapConfig;
   state.engine = new Engine({
@@ -43,7 +38,7 @@ function startGame(mapConfig) {
   state.aiBusy = false;
 
   if (!state.renderer) {
-    state.renderer = new Renderer(document.getElementById('game-canvas'), state.engine, state.sprites);
+    state.renderer = new Renderer(document.getElementById('game-canvas'), state.engine, null);
   } else {
     state.renderer.setEngine(state.engine);
   }
@@ -55,7 +50,6 @@ function startGame(mapConfig) {
   hideOverlay();
 }
 
-// ── События движка ──
 function hookEvents() {
   const e = state.engine;
   e.on('turnChange', ({ faction }) => {
@@ -74,7 +68,6 @@ function hookEvents() {
   });
 }
 
-// ── Ввод ──
 function onCanvasClick(ev) {
   const e = state.engine;
   if (!e || e.gameOver || state.aiBusy) return;
@@ -121,7 +114,6 @@ function handleHexClick(col, row) {
     return;
   }
 
-  // Клик в пустоту
   e.deselect();
   state.renderer.selection = null;
   updateHUD();
@@ -130,11 +122,9 @@ function handleHexClick(col, row) {
 
 function refreshSelection() {
   const e = state.engine;
-  if (e.selected) state.renderer.selection = e.select(e.selected);
-  else state.renderer.selection = null;
+  state.renderer.selection = e.selected ? e.select(e.selected) : null;
 }
 
-// ── ИИ ──
 function scheduleAI() {
   if (state.aiBusy) return;
   state.aiBusy = true;
@@ -162,7 +152,6 @@ function stepAI(token) {
 
   if (e.gameOver) { state.aiBusy = false; return; }
   if (step.done) {
-    // все красные отходили — конец хода
     state.aiBusy = false;
     e.endTurn();
     return;
@@ -170,18 +159,31 @@ function stepAI(token) {
   setTimeout(() => stepAI(token), state.aiSpeedMs);
 }
 
-// ── HUD ──
+function unitStatsLine(u) {
+  const parts = [];
+  parts.push('ATK ' + u.attack);
+  parts.push('DEF ' + u.defense);
+  parts.push('MOV ' + u.moveRange);
+  if (u.pilum && !u.pilum.used) parts.push('PILUM ' + u.pilum.damage + '@' + u.pilum.range);
+  if (u.rangedAttack !== null && u.meleeAttack !== null) parts.push('RNG ' + u.rangedAttack + ' / MEL ' + u.meleeAttack);
+  else if (u.rangedAttack !== null) parts.push('RNG ' + u.rangedAttack);
+  const range = u.minRange > 1 ? (u.minRange + '-' + u.attackRange) : String(u.attackRange);
+  parts.push('R ' + range);
+  if (!u.canAttackAfterMove) parts.push('no atk after move');
+  return parts.join(' · ');
+}
+
 function updateHUD() {
   const e = state.engine;
   if (!e) return;
   const ind = document.getElementById('turn-indicator');
   ind.textContent = e.currentFaction === 'blue'
-    ? `Ход: Игрок (Синие) — ${e.turnNumber}`
-    : `Ход: Противник (Красные) — ${e.turnNumber}`;
+    ? ('Ход: Игрок (Синие) — ' + e.turnNumber)
+    : ('Ход: Противник (Красные) — ' + e.turnNumber);
   ind.style.color = e.currentFaction === 'blue' ? '#88aaff' : '#ff8888';
 
   for (const faction of ['blue', 'red']) {
-    const container = document.getElementById(`${faction}-units`);
+    const container = document.getElementById(faction + '-units');
     if (!container) continue;
     container.innerHTML = '';
     const alive = e.units.filter((u) => u.faction === faction);
@@ -189,11 +191,13 @@ function updateHUD() {
       const div = document.createElement('div');
       div.className = 'unit-card' + (u.isAlive ? '' : ' dead') + (e.selected === u ? ' selected' : '');
       const ratio = Math.max(0, u.hp / u.maxHp);
-      div.innerHTML = `
-        <div class="unit-name">${u.id.toUpperCase()}</div>
-        <div class="unit-hp-bar"><div style="width:${ratio * 100}%"></div></div>
-        <div class="unit-hp-text">${u.isAlive ? `${u.hp}/${u.maxHp}` : 'Погиб'}</div>
-      `;
+      const hpText = u.isAlive ? (u.hp + '/' + u.maxHp) : 'Погиб';
+      div.innerHTML =
+        '<div class="unit-head"><span class="unit-icon ' + u.faction + '">' + u.icon + '</span>' +
+        '<span class="unit-name">' + u.displayName + '</span></div>' +
+        '<div class="unit-hp-bar"><div style="width:' + (ratio * 100) + '%"></div></div>' +
+        '<div class="unit-hp-text">' + hpText + '</div>' +
+        '<div class="unit-stats" title="' + unitStatsLine(u) + '">' + unitStatsLine(u) + '</div>';
       div.onclick = () => {
         if (!u.isAlive || e.currentFaction !== 'blue' || state.aiBusy) return;
         state.renderer.selection = e.select(u);
@@ -205,7 +209,6 @@ function updateHUD() {
   }
 }
 
-// ── Оверлей ──
 function showOverlay(winner) {
   const el = document.getElementById('game-over');
   const txt = document.getElementById('game-over-text');
@@ -218,7 +221,6 @@ function hideOverlay() {
   if (el) el.style.display = 'none';
 }
 
-// ── Привязка кнопок ──
 function bindControls() {
   document.getElementById('game-canvas').addEventListener('click', onCanvasClick);
   document.getElementById('end-turn').addEventListener('click', () => {
@@ -239,25 +241,16 @@ function bindControls() {
   });
 }
 
-// ── Boot ──
 window.addEventListener('DOMContentLoaded', async () => {
   try {
     await loadAssets();
     bindControls();
     startGame();
-    window.__AE__ = state; // для отладки через Playwright: window.__AE__.engine
-    // Перерисовка после загрузки спрайтов
-    const timer = setInterval(() => {
-      if (state.sprites.pending === 0) {
-        clearInterval(timer);
-        state.renderer.render();
-      }
-    }, 100);
-    // Регистрация Service Worker для PWA
+    window.__AE__ = state;
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW:', e.message));
     }
   } catch (e) {
-    document.body.innerHTML = `<div class="fatal">Ошибка загрузки: ${e.message}<br>Откройте через http-сервер: <code>python -m http.server 8765</code></div>`;
+    document.body.innerHTML = '<div class="fatal">Ошибка загрузки: ' + e.message + '<br>Откройте через http-сервер: <code>python -m http.server 8090</code></div>';
   }
 });

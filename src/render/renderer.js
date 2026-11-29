@@ -171,11 +171,9 @@ export class Renderer {
     const g = this.engine.grid;
     const p = this.unitPixel(u);
     const size = g.hexSize * 1.7;
-    const spriteKey = `${u.type}_${u.faction}`;
-    const img = this.sprites?.get(spriteKey);
 
     ctx.beginPath();
-    ctx.ellipse(p.x, p.y + size * 0.30, size * 0.28, size * 0.10, 0, 0, Math.PI * 2);
+    ctx.ellipse(p.x, p.y + size * 0.20, size * 0.30, size * 0.10, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fill();
 
@@ -183,24 +181,39 @@ export class Renderer {
     ctx.save();
     if (dim) ctx.globalAlpha = 0.55;
 
-    if (img) {
-      const ratio = img.naturalHeight / img.naturalWidth;
-      const dw = size;
-      const dh = size * ratio;
-      ctx.drawImage(img, p.x - dw / 2, p.y + size * 0.30 - dh, dw, dh);
-    } else {
+    const r = size * 0.32;
+    const cx = p.x, cy = p.y - size * 0.05;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = u.faction === 'blue' ? '#3a6fc4' : '#b83a3a';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const icon = u.icon || '?';
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold ' + Math.floor(r * 1.1) + 'px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(icon, cx, cy + 1);
+
+    if (u.pilum && !u.pilum.used) {
       ctx.beginPath();
-      ctx.arc(p.x, p.y - 4, size * 0.28, 0, Math.PI * 2);
-      ctx.fillStyle = u.faction === 'blue' ? '#4488ff' : '#ff4444';
+      ctx.arc(cx + r * 0.85, cy - r * 0.85, r * 0.32, 0, Math.PI * 2);
+      ctx.fillStyle = '#d4a84b';
       ctx.fill();
-      ctx.strokeStyle = '#222';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#2a2018';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
+      ctx.fillStyle = '#1a1510';
+      ctx.font = 'bold ' + Math.floor(r * 0.5) + 'px Georgia, serif';
+      ctx.fillText('P', cx + r * 0.85, cy - r * 0.85 + 1);
     }
     ctx.restore();
 
     const barW = size * 0.72, barH = 5;
-    const bx = p.x - barW / 2, by = p.y + size * 0.34;
+    const bx = p.x - barW / 2, by = p.y + size * 0.30;
     ctx.fillStyle = 'rgba(0,0,0,0.75)';
     ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
     const ratio = u.hp / u.maxHp;

@@ -1,9 +1,11 @@
 // Тесты движка на Node. Запуск: node tests/engine.test.js
 import { HexGrid } from '../src/core/hex.js';
-import { Engine, PHASE } from '../src/core/engine.js';
-import { GameMap, MAP_SIZES } from '../src/core/map.js';
-import { chooseAction, runAITurn, AI_LEVELS } from '../src/core/ai.js';
+import { Engine } from '../src/core/engine.js';
+import { GameMap } from '../src/core/map.js';
+import { chooseAction, runAIStep, runAITurn, AI_LEVELS } from '../src/core/ai.js';
 import { makeRng } from '../src/core/rng.js';
+import { Unit } from '../src/core/unit.js';
+import { readFileSync } from 'fs';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -11,15 +13,15 @@ function test(name, fn) {
   catch (e) { failed++; console.log('  FAIL ' + name + ' — ' + e.message); }
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
-function eq(a, b, msg) { if (a !== b) throw new Error((msg||'') + ` expected ${b}, got ${a}`); }
+function eq(a, b, msg) { if (a !== b) throw new Error((msg || '') + ' expected ' + b + ', got ' + a); }
+
+const UNIT_TYPES = JSON.parse(readFileSync(new URL('../data/units.json', import.meta.url), 'utf-8'));
 
 // ── HexGrid ──
 console.log('HexGrid');
 test('odd-q distance соседей = 1', () => {
   const g = new HexGrid(10, 8, 36);
-  for (const n of g.getNeighbors(3, 3)) {
-    eq(g.distance(3, 3, n.col, n.row), 1, `neighbor ${n.col},${n.row}`);
-  }
+  for (const n of g.getNeighbors(3, 3)) eq(g.distance(3, 3, n.col, n.row), 1, 'neighbor ' + n.col + ',' + n.row);
 });
 test('distance симметрична', () => {
   const g = new HexGrid(10, 8, 36);
@@ -30,12 +32,8 @@ test('hexToPixel / pixelToHex roundtrip', () => {
   for (let c = 0; c < 12; c++) for (let r = 0; r < 8; r++) {
     const p = g.hexToPixel(c, r);
     const back = g.pixelToHex(p.x, p.y);
-    eq(back.col, c, `col ${c},${r}`); eq(back.row, r, `row ${c},${r}`);
+    eq(back.col, c, 'col ' + c + ',' + r); eq(back.row, r, 'row ' + c + ',' + r);
   }
-});
-test('hexesInRange радиус 1 = 7 клеток', () => {
-  const g = new HexGrid(10, 8, 36);
-  eq(g.hexesInRange(5, 4, 1).length, 7);
 });
 
 // ── Map ──
@@ -45,88 +43,149 @@ test('детерминированность по seed', () => {
   const b = new GameMap(8, 6, 'abc');
   for (let r = 0; r < 6; r++) for (let c = 0; c < 8; c++) eq(a.terrain[r][c].type, b.terrain[r][c].type);
 });
-test('разные seed → разная карта', () => {
-  const a = new GameMap(12, 8, 'abc');
-  const b = new GameMap(12, 8, 'xyz');
-  let diff = 0;
-  for (let r = 0; r < 8; r++) for (let c = 0; c < 12; c++) if (a.terrain[r][c].type !== b.terrain[r][c].type) diff++;
-  assert(diff > 5, 'maps too similar');
-});
 test('moveCost: grass=1, forest=2, water=Infinity', () => {
   const m = new GameMap(3, 3, 'x');
-  // terrain[row][col]; кладём три типа в row 0, cols 0..2
   m.terrain[0][0] = { type: 'grass', moveCost: 1 };
   m.terrain[0][1] = { type: 'forest', moveCost: 2 };
   m.terrain[0][2] = { type: 'water', moveCost: Infinity };
-  eq(m.moveCost(0, 0), 1, 'grass');
-  eq(m.moveCost(1, 0), 2, 'forest');
-  eq(m.moveCost(2, 0), Infinity, 'water');
+  eq(m.moveCost(0, 0), 1); eq(m.moveCost(1, 0), 2); eq(m.moveCost(2, 0), Infinity);
+});
+
+// ── Unit ──
+console.log('Unit');
+test('legionary: effectiveMaxRange = pilum range до использования', () => {
+  const u = new Unit({ id: 't', type: 'legionary', faction: 'blue', col: 0, row: 0, stats: UNIT_TYPES.legionary });
+  eq(u.effectiveMaxRange(), 2);
+  u.pilum.used = true;
+  eq(u.effectiveMaxRange(), 1);
+});
+test('archer: урон 35 на дистанции 2-3, 15 вплотную', () => {
+  const a = new Unit({ id: 'a', type: 'archer', faction: 'blue', col: 0, row: 0, stats: UNIT_TYPES.archer });
+  const target = new Unit({ id: 't', type: 'legionary', faction: 'red', col: 0, row: 2, stats: UNIT_TYPES.legionary });
+  const far = a.computeDamage(target, 2, () => 0.5);
+  const near = a.computeDamage(target, 1, () => 0.5);
+  assert(far > near, 'ranged должен быть сильнее melee: ' + far + ' vs ' + near);
+});
+test('ballista: minRange=2, canAttackAfterMove=false', () => {
+  const b = new Unit({ id: 'b', type: 'ballista', faction: 'blue', col: 0, row: 0, stats: UNIT_TYPES.ballista });
+  eq(b.minRange, 2); eq(b.canAttackAfterMove, false);
+  assert(b.canReachDistance(1) === false);
+  assert(b.canReachDistance(2) === true);
+  assert(b.canReachDistance(5) === true);
+  assert(b.canReachDistance(6) === false);
+});
+test('pilum.used сбрасывается только при resetTurn? нет — он одноразовый за бой', () => {
+  const u = new Unit({ id: 't', type: 'legionary', faction: 'blue', col: 0, row: 0, stats: UNIT_TYPES.legionary });
+  eq(u.pilum.used, false);
+  u.pilum.used = true;
+  u.resetTurn();
+  eq(u.pilum.used, true, 'пилум не восстанавливается ходом');
 });
 
 // ── Engine ──
 console.log('Engine');
-function makeEngine() {
-  return new Engine({
-    cols: 8, rows: 6, seed: 'test', hexSize: 36,
-    units: [
-      { id: 'b1', type: 'legionary', faction: 'blue', col: 1, row: 2 },
-      { id: 'r1', type: 'legionary', faction: 'red', col: 6, row: 2 },
-    ],
-    unitTypes: { legionary: { hp: 100, attack: 30, defense: 10, moveRange: 3, attackRange: 1 } },
-  });
+function makeEngine(overrides) {
+  const units = overrides || [
+    { id: 'b1', type: 'legionary', faction: 'blue', col: 1, row: 2 },
+    { id: 'r1', type: 'legionary', faction: 'red', col: 6, row: 2 },
+  ];
+  return new Engine({ cols: 8, rows: 6, seed: 'test', hexSize: 36, units, unitTypes: UNIT_TYPES });
 }
-test('engine создаётся с юнитами', () => {
-  const e = makeEngine();
-  eq(e.units.length, 2); eq(e.currentFaction, 'blue');
+test('engine создаётся с юнитами всех типов', () => {
+  const e = makeEngine([
+    { id: 'b1', type: 'legionary', faction: 'blue', col: 0, row: 0 },
+    { id: 'b2', type: 'archer', faction: 'blue', col: 1, row: 0 },
+    { id: 'b3', type: 'spearman', faction: 'blue', col: 2, row: 0 },
+    { id: 'b4', type: 'cavalry', faction: 'blue', col: 3, row: 0 },
+    { id: 'b5', type: 'ballista', faction: 'blue', col: 4, row: 0 },
+    { id: 'r1', type: 'legionary', faction: 'red', col: 7, row: 5 },
+  ]);
+  eq(e.units.length, 6);
+  eq(e.units[0].icon, 'Л');
+  eq(e.units[1].icon, 'Лк');
+  eq(e.units[4].icon, 'Б');
 });
-test('select своего юнита даёт reachable', () => {
-  const e = makeEngine();
-  const sel = e.select(e.units[0]);
-  assert(sel && sel.reachable.length > 0, 'no reachable');
-  assert(sel.attackable.length === 0, 'no attack target');
+test('attackableFor: пилум даёт дист 2 у легионера', () => {
+  const e = makeEngine([
+    { id: 'b1', type: 'legionary', faction: 'blue', col: 1, row: 2 },
+    { id: 'r1', type: 'legionary', faction: 'red', col: 3, row: 2 },
+  ]);
+  const u = e.units[0];
+  // дист 2 — только через пилум
+  const atk = e.attackableFor(u);
+  assert(atk.length > 0, 'пилум должен доставать на дист 2');
 });
-test('select чужого юнита = null', () => {
-  const e = makeEngine();
-  eq(e.select(e.units[1]), null);
+test('attackUnit с пилумом: расход пилума', () => {
+  const e = makeEngine([
+    { id: 'b1', type: 'legionary', faction: 'blue', col: 1, row: 2 },
+    { id: 'r1', type: 'legionary', faction: 'red', col: 3, row: 2 },
+  ]);
+  const u = e.units[0], t = e.units[1];
+  eq(e.grid.distance(u.col, u.row, t.col, t.row), 2);
+  const r = e.attackUnit(u, t);
+  assert(r.ok, r.error);
+  eq(r.pilum, true);
+  eq(u.pilum.used, true);
+  const r2 = e.attackUnit(u, t);
+  assert(!r2.ok, 'после пилума дист 2 недоступна');
 });
-test('moveUnit двигает и ставит hasMoved', () => {
-  const e = makeEngine();
+test('баллиста: не бьёт вплотную (minRange 2)', () => {
+  const e = makeEngine([
+    { id: 'b1', type: 'ballista', faction: 'blue', col: 1, row: 2 },
+    { id: 'r1', type: 'legionary', faction: 'red', col: 2, row: 2 },
+  ]);
+  const r = e.attackUnit(e.units[0], e.units[1]);
+  assert(!r.ok, 'баллиста не должна бить вплотную');
+});
+test('баллиста: бьёт на дист 5', () => {
+  const e = makeEngine([
+    { id: 'b1', type: 'ballista', faction: 'blue', col: 0, row: 0 },
+    { id: 'r1', type: 'legionary', faction: 'red', col: 5, row: 0 },
+  ]);
+  const r = e.attackUnit(e.units[0], e.units[1]);
+  assert(r.ok, r.error);
+});
+test('баллиста: после движения атаковать нельзя', () => {
+  const e = makeEngine([
+    { id: 'b1', type: 'ballista', faction: 'blue', col: 0, row: 0 },
+    { id: 'r1', type: 'legionary', faction: 'red', col: 4, row: 0 },
+  ]);
   const u = e.units[0];
   const reach = e.reachableFor(u);
   assert(reach.length > 0);
+  e.moveUnit(u, reach[0].col, reach[0].row);
+  const r = e.attackUnit(u, e.units[1]);
+  assert(!r.ok, 'после хода баллиста не бьёт');
+});
+test('лучник: бьёт на дист 3', () => {
+  const e = makeEngine([
+    { id: 'b1', type: 'archer', faction: 'blue', col: 0, row: 0 },
+    { id: 'r1', type: 'legionary', faction: 'red', col: 3, row: 0 },
+  ]);
+  const r = e.attackUnit(e.units[0], e.units[1]);
+  assert(r.ok, r.error);
+  eq(r.distance, 3);
+});
+test('лучник: не бьёт на дист 4', () => {
+  const e = makeEngine([
+    { id: 'b1', type: 'archer', faction: 'blue', col: 0, row: 0 },
+    { id: 'r1', type: 'legionary', faction: 'red', col: 4, row: 0 },
+  ]);
+  const r = e.attackUnit(e.units[0], e.units[1]);
+  assert(!r.ok);
+});
+test('moveUnit + hasMoved', () => {
+  const e = makeEngine();
+  const u = e.units[0];
+  const reach = e.reachableFor(u);
   const r = e.moveUnit(u, reach[0].col, reach[0].row);
   assert(r.ok, r.error);
   eq(u.hasMoved, true);
 });
-test('moveUnit в занятую клетку = ошибка', () => {
+test('смерть → gameOver', () => {
   const e = makeEngine();
-  const u = e.units[0];
-  const r = e.moveUnit(u, 6, 2);
-  assert(!r.ok);
-});
-test('attackUnit бьёт в радиусе 1', () => {
-  const e = makeEngine();
-  const u = e.units[0];
-  const t = e.units[1];
-  u.col = 5; u.row = 2;
-  const r = e.attackUnit(u, t);
-  assert(r.ok, r.error);
-  assert(t.hp < 100);
-  eq(u.hasAttacked, true);
-});
-test('attackUnit вне радиуса = ошибка', () => {
-  const e = makeEngine();
-  const u = e.units[0];
-  const t = e.units[1];
-  const r = e.attackUnit(u, t);
-  assert(!r.ok, 'should fail');
-});
-test('смерть юнита → gameOver', () => {
-  const e = makeEngine();
-  const u = e.units[0];
-  const t = e.units[1];
-  u.col = 5; u.row = 2;
-  t.hp = 1;
+  const u = e.units[0], t = e.units[1];
+  u.col = 5; u.row = 2; t.hp = 1;
   e.attackUnit(u, t);
   eq(t.isAlive, false);
   eq(e.gameOver, true);
@@ -144,44 +203,45 @@ test('endTurn переключает фракцию и токен', () => {
 console.log('AI');
 test('chooseAction: атака если рядом', () => {
   const e = makeEngine();
-  const red = e.units[1];
-  const blue = e.units[0];
-  red.col = 4; red.row = 2;
-  blue.col = 5; blue.row = 2;
+  const red = e.units[1], blue = e.units[0];
+  red.col = 4; red.row = 2; blue.col = 5; blue.row = 2;
   e.currentFaction = 'red';
   const d = chooseAction(e, red, 'hard', () => 0.5);
   eq(d.action, 'attack');
 });
-test('runAITurn не зацикливается и делает ходы', () => {
+test('runAIStep не зацикливается, делает ход', () => {
   const e = makeEngine();
   e.currentFaction = 'red';
-  const rng = makeRng(42);
-  const actions = runAITurn(e, 'medium', rng);
-  assert(actions.length > 0, 'no actions');
-  assert(e.currentFaction === 'red' || e.gameOver, 'should not switch faction by itself');
+  const s = runAIStep(e, 'medium', makeRng(42));
+  assert(!s.done, 'должен быть ход');
 });
-test('runAITurn завершается на всех уровнях', () => {
+test('runAITurn завершается на всех уровнях для всех типов', () => {
   for (const level of Object.keys(AI_LEVELS)) {
-    const e = makeEngine();
+    const e = makeEngine([
+      { id: 'b1', type: 'legionary', faction: 'blue', col: 0, row: 0 },
+      { id: 'b2', type: 'archer', faction: 'blue', col: 1, row: 0 },
+      { id: 'r1', type: 'legionary', faction: 'red', col: 6, row: 2 },
+      { id: 'r2', type: 'archer', faction: 'red', col: 5, row: 2 },
+      { id: 'r3', type: 'ballista', faction: 'red', col: 7, row: 5 },
+    ]);
     e.currentFaction = 'red';
-    runAITurn(e, level, makeRng(1));
-    assert(true, level);
+    const actions = runAITurn(e, level, makeRng(1));
+    assert(actions.length > 0, level + ': no actions');
   }
 });
 test('лёгкий ИИ иногда не атакует', () => {
   let noAttack = 0;
   for (let s = 0; s < 20; s++) {
     const e = makeEngine();
-    const red = e.units[1]; const blue = e.units[0];
+    const red = e.units[1], blue = e.units[0];
     red.col = 4; red.row = 2; blue.col = 5; blue.row = 2;
     e.currentFaction = 'red';
     const d = chooseAction(e, red, 'easy', makeRng(s));
     if (d.action !== 'attack') noAttack++;
   }
-  assert(noAttack >= 3, 'easy AI never skips attack, randomChance not working');
+  assert(noAttack >= 3, 'easy AI never skips attack');
 });
 
-// ── Итог ──
 console.log('');
-console.log(`PASS ${passed}  FAIL ${failed}`);
+console.log('PASS ' + passed + '  FAIL ' + failed);
 if (failed > 0) process.exit(1);

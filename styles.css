@@ -143,15 +143,37 @@ html, body {
   font-size: 11px;
   cursor: pointer;
   transition: all 0.15s;
-  min-width: 70px;
-  text-align: center;
+  min-width: 110px;
+  max-width: 150px;
+  text-align: left;
 }
 
 .unit-card:hover { border-color: var(--gold); }
 .unit-card.selected { border-color: var(--gold-bright); box-shadow: 0 0 6px rgba(255,204,0,0.6); }
 .unit-card.dead { opacity: 0.35; cursor: default; filter: grayscale(1); }
 
-.unit-name { font-weight: bold; font-size: 12px; margin-bottom: 2px; }
+.unit-head { display: flex; align-items: center; gap: 4px; margin-bottom: 3px; }
+
+.unit-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-weight: bold;
+  font-size: 10px;
+  color: #fff;
+  border: 1px solid rgba(0,0,0,0.5);
+  flex-shrink: 0;
+}
+
+.unit-icon.blue { background: #3a6fc4; }
+.unit-icon.red { background: #b83a3a; }
+
+.unit-name { font-weight: bold; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.unit-stats { color: var(--text-dim); font-size: 9px; line-height: 1.2; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .unit-hp-bar {
   height: 4px;

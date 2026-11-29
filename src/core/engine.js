@@ -92,12 +92,15 @@ export class Engine {
 
   attackableFor(unit) {
     const out = [];
+    // После движения атаковать нельзя (баллиста), если ход уже сделан
+    if (unit.hasMoved && !unit.canAttackAfterMove) return out;
+    const maxRange = unit.effectiveMaxRange();
     for (let r = 0; r < this.grid.rows; r++) {
       for (let c = 0; c < this.grid.cols; c++) {
         const d = this.grid.distance(unit.col, unit.row, c, r);
-        if (d > 0 && d <= unit.attackRange) {
+        if (d >= unit.minRange && d <= maxRange && d > 0) {
           const target = this.getUnitAt(c, r);
-          if (target && target.faction !== unit.faction) out.push({ col: c, row: r });
+          if (target && target.faction !== unit.faction) out.push({ col: c, row: r, distance: d });
         }
       }
     }
@@ -127,20 +130,26 @@ export class Engine {
     if (this.gameOver) return { ok: false, error: 'game over' };
     if (attacker.faction !== this.currentFaction) return { ok: false, error: 'not your turn' };
     if (attacker.hasAttacked) return { ok: false, error: 'already attacked' };
+    if (attacker.hasMoved && !attacker.canAttackAfterMove) return { ok: false, error: 'cannot attack after move' };
     const d = this.grid.distance(attacker.col, attacker.row, defender.col, defender.row);
-    if (d === 0 || d > attacker.attackRange) return { ok: false, error: 'out of range' };
+    if (d === 0) return { ok: false, error: 'same cell' };
+    if (d < attacker.minRange) return { ok: false, error: 'too close (min range ' + attacker.minRange + ')' };
+    if (d > attacker.effectiveMaxRange()) return { ok: false, error: 'out of range' };
+    if (!attacker.canReachDistance(d)) return { ok: false, error: 'cannot attack at this distance' };
 
-    const damage = attacker.computeDamage(defender);
+    const isPilum = attacker.pilum && !attacker.pilum.used && d <= attacker.pilum.range && d > 1;
+    const damage = attacker.computeDamage(defender, d);
     const dealt = defender.takeDamage(damage);
+    if (isPilum) attacker.pilum.used = true;
     attacker.hasAttacked = true;
     attacker.hasMoved = true;
 
-    this.emit('attack', { attacker, defender, damage: dealt });
+    this.emit('attack', { attacker, defender, damage: dealt, distance: d, pilum: isPilum });
     if (!defender.isAlive) this.emit('death', { unit: defender });
 
     this.checkWin();
     this.afterAction(attacker);
-    return { ok: true, damage: dealt, killed: !defender.isAlive };
+    return { ok: true, damage: dealt, killed: !defender.isAlive, distance: d, pilum: isPilum };
   }
 
   // После действия: если все отходили — авто-конец хода игрока

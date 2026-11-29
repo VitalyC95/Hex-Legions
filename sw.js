@@ -16,10 +16,6 @@ const ASSETS = [
   './src/render/renderer.js',
   './data/units.json',
   './data/maps/skirmish-small.json',
-  './assets/sprites/legionary_blue_sprite.png',
-  './assets/sprites/legionary_red_sprite.png',
-  './assets/sprites/legionary_blue_icon.png',
-  './assets/sprites/legionary_red_icon.png',
 ];
 
 self.addEventListener('install', (e) => {
