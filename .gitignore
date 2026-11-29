@@ -1,0 +1,39 @@
+# Зависимости
+node_modules/
+
+# Секреты
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+
+# Кэш и логи
+.cache/
+.logs/
+*.log
+.server.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Промежуточные файлы
+_preview.png
+*.bak
+*.tmp
+*.old
+
+# Ассеты, не входящие в игру (дубликаты, черновики)
+assets/_unused/
+assets/processed/
+assets/tiles/
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

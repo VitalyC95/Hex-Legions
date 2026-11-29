@@ -1,0 +1,15 @@
+{
+  "name": "Hex Legions",
+  "short_name": "HexLegions",
+  "description": "Тактическая пошаговая стратегия на гексах",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1a1510",
+  "theme_color": "#1a1510",
+  "icons": [
+    { "src": "assets/sprites/legionary_blue_icon.png", "sizes": "64x64", "type": "image/png" },
+    { "src": "assets/sprites/legionary_blue_portrait.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }
+  ]
+}

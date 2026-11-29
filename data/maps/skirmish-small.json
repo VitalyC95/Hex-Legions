@@ -1,0 +1,13 @@
+{
+  "name": "Стычка (малая)",
+  "size": "small",
+  "cols": 12,
+  "rows": 8,
+  "seed": "skirmish-1",
+  "units": [
+    { "id": "b1", "type": "legionary", "faction": "blue", "col": 1, "row": 3 },
+    { "id": "b2", "type": "legionary", "faction": "blue", "col": 2, "row": 4 },
+    { "id": "r1", "type": "legionary", "faction": "red", "col": 10, "row": 3 },
+    { "id": "r2", "type": "legionary", "faction": "red", "col": 9, "row": 4 }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "legionary": {
+    "name": "Легионер",
+    "hp": 100,
+    "attack": 30,
+    "defense": 10,
+    "moveRange": 3,
+    "attackRange": 1,
+    "sprite": "legionary",
+    "description": "Тяжёлая пехота ближнего боя"
+  }
+}

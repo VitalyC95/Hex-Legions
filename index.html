@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#1a1510">
+  <title>Hex Legions</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div id="turn-indicator">Ход: Игрок (Синие)</div>
+      <div class="controls">
+        <select id="ai-level" title="Сложность ИИ">
+          <option value="easy">Лёгкий</option>
+          <option value="medium" selected>Средний</option>
+          <option value="hard">Сложный</option>
+        </select>
+        <button id="toggle-grid" title="Переключить сетку">Сетка: тень</button>
+        <button id="end-turn" title="Завершить ход">Конец хода</button>
+        <button id="new-game" title="Новая игра">Новая</button>
+      </div>
+    </header>
+
+    <main id="board-area">
+      <div id="canvas-wrapper">
+        <canvas id="game-canvas"></canvas>
+      </div>
+    </main>
+
+    <footer id="hud">
+      <div class="faction blue">
+        <div class="faction-label">Синие</div>
+        <div id="blue-units" class="unit-list"></div>
+      </div>
+      <div class="faction red">
+        <div class="faction-label">Красные</div>
+        <div id="red-units" class="unit-list"></div>
+      </div>
+    </footer>
+  </div>
+
+  <div id="game-over" class="overlay">
+    <div class="overlay-box">
+      <div id="game-over-text">Победа!</div>
+      <button id="restart-btn">Играть снова</button>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
