@@ -1,7 +1,7 @@
 {
   "legionary": {
     "name": "Легионер",
-    "icon": "Л",
+    "icon": "sword",
     "hp": 100,
     "attack": 30,
     "defense": 12,
@@ -9,12 +9,15 @@
     "attackRange": 1,
     "minRange": 1,
     "canAttackAfterMove": true,
-    "pilum": { "range": 2, "damage": 25 },
+    "pilum": {
+      "range": 2,
+      "damage": 25
+    },
     "description": "Тяжёлая пехота. Один пилум на дистанцию 2, потом только ближний бой."
   },
   "archer": {
     "name": "Лучник",
-    "icon": "Лк",
+    "icon": "bow",
     "hp": 70,
     "attack": 20,
     "defense": 6,
@@ -28,7 +31,7 @@
   },
   "spearman": {
     "name": "Копейщик",
-    "icon": "К",
+    "icon": "spear",
     "hp": 90,
     "attack": 28,
     "defense": 14,
@@ -40,7 +43,7 @@
   },
   "cavalry": {
     "name": "Кавалерия",
-    "icon": "Кв",
+    "icon": "horse",
     "hp": 110,
     "attack": 38,
     "defense": 10,
@@ -52,7 +55,7 @@
   },
   "ballista": {
     "name": "Баллиста",
-    "icon": "Б",
+    "icon": "ballista",
     "hp": 60,
     "attack": 45,
     "defense": 4,

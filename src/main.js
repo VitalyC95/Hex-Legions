@@ -3,6 +3,7 @@ import { Engine } from './core/engine.js';
 import { Renderer } from './render/renderer.js';
 import { runAIStep } from './core/ai.js';
 import { makeRng } from './core/rng.js';
+import { iconSvg } from './render/icons.js';
 
 const state = {
   engine: null,
@@ -193,7 +194,7 @@ function updateHUD() {
       const ratio = Math.max(0, u.hp / u.maxHp);
       const hpText = u.isAlive ? (u.hp + '/' + u.maxHp) : 'Погиб';
       div.innerHTML =
-        '<div class="unit-head"><span class="unit-icon ' + u.faction + '">' + u.icon + '</span>' +
+        '<div class="unit-head"><span class="unit-icon ' + u.faction + '">' + iconSvg(u.icon, 14, '#fff') + '</span>' +
         '<span class="unit-name">' + u.displayName + '</span></div>' +
         '<div class="unit-hp-bar"><div style="width:' + (ratio * 100) + '%"></div></div>' +
         '<div class="unit-hp-text">' + hpText + '</div>' +

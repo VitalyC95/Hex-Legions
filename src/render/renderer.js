@@ -1,5 +1,6 @@
 // Canvas-рендер карты, юнитов, подсветок. Без игровой логики.
 import { TERRAIN } from '../core/map.js';
+import { drawIcon } from './icons.js';
 
 export const GRID_MODES = ['off', 'shadow', 'full'];
 
@@ -191,12 +192,7 @@ export class Renderer {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    const icon = u.icon || '?';
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold ' + Math.floor(r * 1.1) + 'px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(icon, cx, cy + 1);
+    drawIcon(ctx, u.icon || 'sword', cx, cy, r * 1.5, '#fff');
 
     if (u.pilum && !u.pilum.used) {
       ctx.beginPath();
