@@ -192,19 +192,19 @@ export class Renderer {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    drawIcon(ctx, u.icon || 'sword', cx, cy, r * 1.5, '#fff');
+    drawIcon(ctx, u.icon || 'sword', cx, cy, r * 1.8, '#fff');
 
     if (u.pilum && !u.pilum.used) {
       ctx.beginPath();
-      ctx.arc(cx + r * 0.85, cy - r * 0.85, r * 0.32, 0, Math.PI * 2);
+      ctx.arc(cx + r * 0.75, cy - r * 0.75, r * 0.42, 0, Math.PI * 2);
       ctx.fillStyle = '#d4a84b';
       ctx.fill();
       ctx.strokeStyle = '#2a2018';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 2;
       ctx.stroke();
       ctx.fillStyle = '#1a1510';
-      ctx.font = 'bold ' + Math.floor(r * 0.5) + 'px Georgia, serif';
-      ctx.fillText('P', cx + r * 0.85, cy - r * 0.85 + 1);
+      ctx.font = 'bold ' + Math.floor(r * 0.7) + 'px Georgia, serif';
+      ctx.fillText('P', cx + r * 0.75, cy - r * 0.75 + 1);
     }
     ctx.restore();
 
