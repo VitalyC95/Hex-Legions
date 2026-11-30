@@ -1,5 +1,5 @@
 // Service Worker: кэширует статику для офлайн-запуска.
-const CACHE = 'ae-v4';
+const CACHE = 'ae-v5';
 const ASSETS = [
   './',
   './index.html',

@@ -230,6 +230,21 @@ html, body {
 
 #restart-btn:hover { background: linear-gradient(180deg, #6a5a42 0%, #4a3e30 100%); }
 
+#export-log-over {
+  display: block;
+  margin: 12px auto 0;
+  background: transparent;
+  color: var(--text-dim);
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+  padding: 8px 20px;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#export-log-over:hover { color: var(--text); border-color: var(--gold); }
+
 .fatal {
   padding: 40px;
   font-size: 16px;

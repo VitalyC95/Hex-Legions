@@ -47,7 +47,6 @@ function startGame(mapConfig) {
     state.renderer.setEngine(state.engine);
   }
   state.renderer.selection = null;
-  state.logger.clear();
   state.logger.log('game-start', { map: cfg.name || 'skirmish', seed: cfg.seed, aiLevel: state.aiLevel });
   state.logger.snapshot(state.engine, 'start');
 
@@ -251,6 +250,19 @@ function bind(id, handler) {
   else console.warn('bind: no #' + id);
 }
 
+function exportLog() {
+  const data = state.logger.export();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'hex-legions-log-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  const el = document.getElementById('export-log');
+  if (el) el.textContent = 'Лог сохранён (' + data.eventCount + ' событий)';
+}
+
 function bindControls() {
   bind('game-canvas', onCanvasClick);
   bind('end-turn', () => {
@@ -266,17 +278,8 @@ function bindControls() {
   });
   bind('restart-btn', () => startGame());
   bind('new-game', () => startGame());
-  bind('export-log', () => {
-    const data = state.logger.export();
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'hex-legions-log-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
-    a.click();
-    URL.revokeObjectURL(url);
-    document.getElementById('export-log').textContent = 'Лог сохранён (' + data.eventCount + ' событий)';
-  });
+  bind('export-log', exportLog);
+  bind('export-log-over', exportLog);
   document.getElementById('ai-level').addEventListener('change', (ev) => {
     state.aiLevel = ev.target.value;
   });
