@@ -245,22 +245,28 @@ function hideOverlay() {
   if (el) el.style.display = 'none';
 }
 
+function bind(id, handler) {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('click', handler);
+  else console.warn('bind: no #' + id);
+}
+
 function bindControls() {
-  document.getElementById('game-canvas').addEventListener('click', onCanvasClick);
-  document.getElementById('end-turn').addEventListener('click', () => {
+  bind('game-canvas', onCanvasClick);
+  bind('end-turn', () => {
     if (!state.engine || state.engine.gameOver) return;
     if (state.engine.currentFaction !== 'blue' || state.aiBusy) return;
     state.engine.endTurn();
   });
-  document.getElementById('toggle-grid').addEventListener('click', () => {
+  bind('toggle-grid', () => {
     const mode = state.renderer.cycleGridMode();
     const labels = { off: 'Сетка: скрыта', shadow: 'Сетка: тень', full: 'Сетка: чёткая' };
     document.getElementById('toggle-grid').textContent = labels[mode];
     state.renderer.render();
   });
-  document.getElementById('restart-btn').addEventListener('click', () => startGame());
-  document.getElementById('new-game').addEventListener('click', () => startGame());
-  document.getElementById('export-log').addEventListener('click', () => {
+  bind('restart-btn', () => startGame());
+  bind('new-game', () => startGame());
+  bind('export-log', () => {
     const data = state.logger.export();
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
