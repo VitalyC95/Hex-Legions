@@ -101,9 +101,9 @@ test('engine создаётся с юнитами всех типов', () => {
     { id: 'r1', type: 'legionary', faction: 'red', col: 7, row: 5 },
   ]);
   eq(e.units.length, 6);
-  eq(e.units[0].icon, 'Л');
-  eq(e.units[1].icon, 'Лк');
-  eq(e.units[4].icon, 'Б');
+  eq(e.units[0].icon, 'sword');
+  eq(e.units[1].icon, 'bow');
+  eq(e.units[4].icon, 'ballista');
 });
 test('attackableFor: пилум даёт дист 2 у легионера', () => {
   const e = makeEngine([

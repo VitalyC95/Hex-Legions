@@ -48,6 +48,37 @@ export class Engine {
     if (list) for (const h of list) h(payload);
   }
 
+  // ─── Клонирование (для ИИ) ───
+  clone() {
+    const e = new Engine({
+      cols: this.grid.cols,
+      rows: this.grid.rows,
+      seed: this.map.seed,
+      hexSize: this.grid.hexSize,
+      units: this.units.map((u) => ({ id: u.id, type: u.type, faction: u.faction, col: u.col, row: u.row })),
+      unitTypes: this.unitTypes,
+    });
+    for (let i = 0; i < this.units.length; i++) {
+      const src = this.units[i];
+      const dst = e.units[i];
+      dst.hp = src.hp;
+      dst.hasMoved = src.hasMoved;
+      dst.hasAttacked = src.hasAttacked;
+      if (dst.pilum && src.pilum) dst.pilum.used = src.pilum.used;
+    }
+    for (let r = 0; r < this.grid.rows; r++) {
+      for (let c = 0; c < this.grid.cols; c++) {
+        e.map.terrain[r][c] = { ...this.map.terrain[r][c] };
+      }
+    }
+    e.currentFaction = this.currentFaction;
+    e.turnNumber = this.turnNumber;
+    e.turnToken = this.turnToken;
+    e.gameOver = this.gameOver;
+    e.winner = this.winner;
+    return e;
+  }
+
   // ─── Информация ───
   getUnitAt(col, row) {
     return this.units.find((u) => u.isAlive && u.col === col && u.row === row) || null;
@@ -126,7 +157,7 @@ export class Engine {
     return { ok: true, path: reachable.path };
   }
 
-  attackUnit(attacker, defender) {
+  attackUnit(attacker, defender, rng = Math.random) {
     if (this.gameOver) return { ok: false, error: 'game over' };
     if (attacker.faction !== this.currentFaction) return { ok: false, error: 'not your turn' };
     if (attacker.hasAttacked) return { ok: false, error: 'already attacked' };
@@ -138,7 +169,7 @@ export class Engine {
     if (!attacker.canReachDistance(d)) return { ok: false, error: 'cannot attack at this distance' };
 
     const isPilum = attacker.pilum && !attacker.pilum.used && d <= attacker.pilum.range && d > 1;
-    const damage = attacker.computeDamage(defender, d);
+    const damage = attacker.computeDamage(defender, d, rng);
     const dealt = defender.takeDamage(damage);
     if (isPilum) attacker.pilum.used = true;
     attacker.hasAttacked = true;
@@ -152,12 +183,25 @@ export class Engine {
     return { ok: true, damage: dealt, killed: !defender.isAlive, distance: d, pilum: isPilum };
   }
 
+  // Юнит больше не может ничего сделать в этом ходу?
+  isDone(unit) {
+    if (!unit.isAlive) return true;
+    if (!unit.hasMoved) return false;
+    if (!unit.hasAttacked) {
+      // сходил, но атаковать нечем/некого — считаем завершённым
+      if (unit.canAttackAfterMove && this.attackableFor(unit).length > 0) return false;
+      if (!unit.canAttackAfterMove) return true;
+      return true;
+    }
+    return true;
+  }
+
   // После действия: если все отходили — авто-конец хода игрока
   afterAction(unit) {
     if (this.gameOver) return;
     if (this.currentFaction !== 'blue') return;
     const alive = this.getFactionUnits('blue');
-    const allDone = alive.length > 0 && alive.every((u) => u.hasMoved && u.hasAttacked);
+    const allDone = alive.length > 0 && alive.every((u) => this.isDone(u));
     if (allDone) this.emit('playerTurnComplete', {});
   }
 

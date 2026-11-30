@@ -1,81 +1,134 @@
-// ИИ: жадный с оценкой позиции. Не зацикливается, детерминирован при переданном rng.
+import { evaluate } from './evaluate.js';
 
 export const AI_LEVELS = {
-  easy: { name: 'Лёгкий', aggression: 0.3, randomChance: 0.35, preferWounded: 0.3 },
-  medium: { name: 'Средний', aggression: 0.7, randomChance: 0.1, preferWounded: 0.7 },
-  hard: { name: 'Сложный', aggression: 1.0, randomChance: 0.0, preferWounded: 1.0 },
+  easy:   { name: 'Лёгкий',  depth: 0, randomChance: 0.4 },
+  medium: { name: 'Средний', depth: 1, randomChance: 0.05 },
+  hard:   { name: 'Сложный', depth: 2, randomChance: 0.0 },
 };
 
-// Может ли юнит атаковать с клетки (col,row) цель на дистанции dist?
-function canStrikeFrom(unit, engine, hex, target) {
-  const d = engine.grid.distance(hex.col, hex.row, target.col, target.row);
-  if (d < unit.minRange) return false;
-  if (d > unit.effectiveMaxRange()) return false;
-  if (d > 1 && !unit.rangedAttack && !(unit.pilum && !unit.pilum.used)) return false;
-  return true;
+const NODE_LIMIT = 4000;
+let nodes = 0;
+
+function acts(engine, unit, limit) {
+  const out = [];
+  if (!unit.hasAttacked && !(unit.hasMoved && !unit.canAttackAfterMove)) {
+    for (const p of engine.attackableFor(unit)) {
+      const t = engine.getUnitAt(p.col, p.row);
+      if (t) out.push({ kind: 'attack', target: t });
+    }
+  }
+  if (!unit.hasMoved) {
+    const r = engine.reachableFor(unit);
+    const en = engine.getFactionUnits(unit.faction === 'red' ? 'blue' : 'red');
+    if (en.length > 0) {
+      r.sort((a, b) => {
+        const da = Math.min(...en.map(e => engine.grid.distance(a.col, a.row, e.col, e.row)));
+        const db = Math.min(...en.map(e => engine.grid.distance(b.col, b.row, e.col, e.row)));
+        return da - db;
+      });
+      for (const h of r.slice(0, limit)) out.push({ kind: 'move', col: h.col, row: h.row });
+    }
+  }
+  return out;
 }
 
-// Выбрать действие для юнита ИИ. {action:'attack', target} | {action:'move', col, row} | {action:'wait'}
+const NEUTRAL_RNG = () => 0.5; // средний урон, детерминированный поиск
+
+function apply(clone, unitId, a) {
+  const u = clone.units.find(x => x.id === unitId);
+  if (!u) return;
+  if (a.kind === 'attack') {
+    const t = clone.units.find(x => x.id === a.target.id);
+    if (t) clone.attackUnit(u, t, NEUTRAL_RNG);
+  } else if (a.kind === 'move') {
+    clone.moveUnit(u, a.col, a.row);
+  }
+}
+
+function postMoveAttack(c, unitId) {
+  const u = c.units.find(x => x.id === unitId);
+  if (!u || !u.canAct || u.hasAttacked || !u.canAttackAfterMove) return;
+  const atks = c.attackableFor(u);
+  if (atks.length === 0) return;
+  const t = c.getUnitAt(atks[0].col, atks[0].row);
+  if (t) c.attackUnit(u, t, NEUTRAL_RNG);
+}
+
+function mm(engine, depth, alpha, beta, me) {
+  nodes++;
+  if (nodes > NODE_LIMIT) return evaluate(engine, me);
+  if (depth <= 0 || engine.gameOver) return evaluate(engine, me);
+  const units = engine.getFactionUnits(engine.currentFaction).filter(u => u.canAct);
+  if (units.length === 0) {
+    const c = engine.clone();
+    c.endTurn();
+    return mm(c, depth - 1, alpha, beta, me);
+  }
+  const u = units[0];
+  const list = acts(engine, u, 6);
+  if (list.length === 0) {
+    const c = engine.clone();
+    const u2 = c.units.find(x => x.id === u.id);
+    if (u2) { u2.hasMoved = true; u2.hasAttacked = true; }
+    return mm(c, depth, alpha, beta, me);
+  }
+  const maxing = engine.currentFaction === me;
+  let best = maxing ? -Infinity : Infinity;
+  for (const a of list) {
+    const c = engine.clone();
+    apply(c, u.id, a);
+    if (a.kind === 'move') postMoveAttack(c, u.id);
+    const v = mm(c, depth - 1, alpha, beta, me);
+    if (maxing) {
+      if (v > best) best = v;
+      if (best > alpha) alpha = best;
+    } else {
+      if (v < best) best = v;
+      if (best < beta) beta = best;
+    }
+    if (beta <= alpha) break;
+  }
+  return best;
+}
+
+function choose(engine, unit, depth, rng, randChance) {
+  const list = acts(engine, unit, 20);
+  if (list.length === 0) return { action: 'wait' };
+  if (rng() < randChance) {
+    const r = list[Math.floor(rng() * list.length)];
+    if (r.kind === 'attack') return { action: 'attack', target: r.target };
+    return { action: 'move', col: r.col, row: r.row };
+  }
+  let best = list[0];
+  let bestV = -Infinity;
+  for (const a of list) {
+    nodes = 0;
+    const c = engine.clone();
+    apply(c, unit.id, a);
+    if (a.kind === 'move') postMoveAttack(c, unit.id);
+    const v = mm(c, depth, -Infinity, Infinity, 'red');
+    if (v > bestV) { bestV = v; best = a; }
+  }
+  if (best.kind === 'attack') return { action: 'attack', target: best.target };
+  return { action: 'move', col: best.col, row: best.row };
+}
+
 export function chooseAction(engine, unit, level = 'medium', rng = Math.random) {
   const cfg = AI_LEVELS[level] || AI_LEVELS.medium;
-  const enemies = engine.getFactionUnits('blue');
-  if (enemies.length === 0) return { action: 'wait' };
-
-  // 1. Атака: если есть цель в радиусе
-  if (!unit.hasAttacked && !(unit.hasMoved && !unit.canAttackAfterMove)) {
-    const attackable = engine.attackableFor(unit);
-    if (attackable.length > 0) {
-      let best = null;
-      let bestScore = -Infinity;
-      for (const pos of attackable) {
-        const target = engine.getUnitAt(pos.col, pos.row);
-        if (!target) continue;
-        const woundedBonus = (1 - target.hp / target.maxHp) * 100 * cfg.preferWounded;
-        const threat = target.attack * 0.5;
-        const score = woundedBonus + threat + (rng() * 20 * (1 - cfg.aggression));
-        if (score > bestScore) { bestScore = score; best = target; }
-      }
-      if (best && rng() >= cfg.randomChance) return { action: 'attack', target: best };
-    }
-  }
-
-  // 2. Движение: ищем клетку, откуда можно ударить, иначе — ближе к врагу
-  if (!unit.hasMoved) {
-    const reachable = engine.reachableFor(unit);
-    if (reachable.length > 0) {
-      let best = null;
-      let bestScore = Infinity;
-      for (const hex of reachable) {
-        let minDist = Infinity;
-        let canStrike = false;
-        for (const e of enemies) {
-          const d = engine.grid.distance(hex.col, hex.row, e.col, e.row);
-          if (d < minDist) minDist = d;
-          if (canStrikeFrom(unit, engine, hex, e)) canStrike = true;
-        }
-        const score = minDist - (canStrike ? 3 : 0) + rng() * (1 - cfg.aggression) * 2;
-        if (score < bestScore) { bestScore = score; best = hex; }
-      }
-      if (best) return { action: 'move', col: best.col, row: best.row };
-    }
-  }
-
-  return { action: 'wait' };
+  return choose(engine, unit, cfg.depth, rng, cfg.randomChance);
 }
 
-// Один шаг ИИ: одно действие одного юнита. { done } — больше нечего делать.
 export function runAIStep(engine, level = 'medium', rng = Math.random) {
   if (engine.gameOver || engine.currentFaction !== 'red') return { done: true };
-  const units = engine.getFactionUnits('red').filter((u) => u.canAct);
+  const units = engine.getFactionUnits('red').filter(u => !engine.isDone(u));
   if (units.length === 0) return { done: true };
   const unit = units[0];
-  const decision = chooseAction(engine, unit, level, rng);
+  const d = chooseAction(engine, unit, level, rng);
   let result;
-  if (decision.action === 'attack') {
-    result = engine.attackUnit(unit, decision.target);
-  } else if (decision.action === 'move') {
-    result = engine.moveUnit(unit, decision.col, decision.row);
-    // После движения попробовать атаковать, если разрешено
+  if (d.action === 'attack') {
+    result = engine.attackUnit(unit, d.target);
+  } else if (d.action === 'move') {
+    result = engine.moveUnit(unit, d.col, d.row);
     if (result.ok && unit.canAct && !unit.hasAttacked && unit.canAttackAfterMove) {
       const atk = engine.attackableFor(unit);
       if (atk.length > 0) {
@@ -88,20 +141,19 @@ export function runAIStep(engine, level = 'medium', rng = Math.random) {
     unit.hasAttacked = true;
     result = { ok: true, waited: true };
   }
-  return { done: false, unit: unit.id, decision, result };
+  return { done: false, unit: unit.id, decision: d, result };
 }
 
-// Полный ход ИИ (для тестов/headless). Возвращает массив действий.
 export function runAITurn(engine, level = 'medium', rng = Math.random) {
   const actions = [];
   const token = engine.turnToken;
   let guard = 0;
-  const maxActions = engine.units.length * 4 + 20;
+  const max = engine.units.length * 5 + 30;
   while (engine.currentFaction === 'red' && !engine.gameOver && engine.turnToken === token) {
-    if (guard++ > maxActions) break;
-    const step = runAIStep(engine, level, rng);
-    if (step.done) break;
-    actions.push(step);
+    if (guard++ > max) break;
+    const s = runAIStep(engine, level, rng);
+    if (s.done) break;
+    actions.push(s);
   }
   return actions;
 }
