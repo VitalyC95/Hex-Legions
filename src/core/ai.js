@@ -92,15 +92,17 @@ function mm(engine, depth, alpha, beta, me, stance) {
   return best;
 }
 
-function choose(engine, unit, depth, rng, randChance) {
+function choose(engine, unit, depth, rng, randChance, logger) {
   const list = acts(engine, unit, 20);
   if (list.length === 0) return { action: 'wait' };
   if (rng() < randChance) {
     const r = list[Math.floor(rng() * list.length)];
-    if (r.kind === 'attack') return { action: 'attack', target: r.target };
-    return { action: 'move', col: r.col, row: r.row };
+    const res = r.kind === 'attack' ? { action: 'attack', target: r.target } : { action: 'move', col: r.col, row: r.row };
+    if (logger) logger.log('ai-random', { unit: unit.id, action: res });
+    return res;
   }
   const stance = chooseStance(engine, 'red');
+  const candidates = [];
   let best = list[0];
   let bestV = -Infinity;
   for (const a of list) {
@@ -109,23 +111,30 @@ function choose(engine, unit, depth, rng, randChance) {
     apply(c, unit.id, a);
     if (a.kind === 'move') postMoveAttack(c, unit.id);
     const v = mm(c, depth, -Infinity, Infinity, 'red', stance);
+    candidates.push({ action: a.kind, target: a.target?.id, col: a.col, row: a.row, score: Math.round(v * 10) / 10 });
     if (v > bestV) { bestV = v; best = a; }
   }
+  candidates.sort((x, y) => y.score - x.score);
+  if (logger) logger.log('ai-choice', {
+    unit: unit.id, unitType: unit.type, stance, depth,
+    candidates: candidates.slice(0, 8),
+    chosen: best.kind === 'attack' ? { kind: 'attack', target: best.target.id } : { kind: 'move', col: best.col, row: best.row },
+  });
   if (best.kind === 'attack') return { action: 'attack', target: best.target };
   return { action: 'move', col: best.col, row: best.row };
 }
 
-export function chooseAction(engine, unit, level = 'medium', rng = Math.random) {
+export function chooseAction(engine, unit, level = 'medium', rng = Math.random, logger = null) {
   const cfg = AI_LEVELS[level] || AI_LEVELS.medium;
-  return choose(engine, unit, cfg.depth, rng, cfg.randomChance);
+  return choose(engine, unit, cfg.depth, rng, cfg.randomChance, logger);
 }
 
-export function runAIStep(engine, level = 'medium', rng = Math.random) {
+export function runAIStep(engine, level = 'medium', rng = Math.random, logger = null) {
   if (engine.gameOver || engine.currentFaction !== 'red') return { done: true };
   const units = engine.getFactionUnits('red').filter(u => !engine.isDone(u));
   if (units.length === 0) return { done: true };
   const unit = units[0];
-  const d = chooseAction(engine, unit, level, rng);
+  const d = chooseAction(engine, unit, level, rng, logger);
   let result;
   if (d.action === 'attack') {
     result = engine.attackUnit(unit, d.target);
@@ -146,14 +155,14 @@ export function runAIStep(engine, level = 'medium', rng = Math.random) {
   return { done: false, unit: unit.id, decision: d, result };
 }
 
-export function runAITurn(engine, level = 'medium', rng = Math.random) {
+export function runAITurn(engine, level = 'medium', rng = Math.random, logger = null) {
   const actions = [];
   const token = engine.turnToken;
   let guard = 0;
   const max = engine.units.length * 5 + 30;
   while (engine.currentFaction === 'red' && !engine.gameOver && engine.turnToken === token) {
     if (guard++ > max) break;
-    const s = runAIStep(engine, level, rng);
+    const s = runAIStep(engine, level, rng, logger);
     if (s.done) break;
     actions.push(s);
   }

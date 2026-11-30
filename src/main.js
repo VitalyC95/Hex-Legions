@@ -4,6 +4,8 @@ import { Renderer } from './render/renderer.js';
 import { runAIStep } from './core/ai.js';
 import { makeRng } from './core/rng.js';
 import { iconSvg } from './render/icons.js';
+import { GameLogger } from './core/logger.js';
+import { chooseStance, forcePower } from './core/strategy.js';
 
 const state = {
   engine: null,
@@ -13,6 +15,7 @@ const state = {
   aiSpeedMs: 420,
   unitTypes: null,
   mapConfig: null,
+  logger: new GameLogger(),
 };
 
 async function fetchJson(url) {
@@ -44,6 +47,9 @@ function startGame(mapConfig) {
     state.renderer.setEngine(state.engine);
   }
   state.renderer.selection = null;
+  state.logger.clear();
+  state.logger.log('game-start', { map: cfg.name || 'skirmish', seed: cfg.seed, aiLevel: state.aiLevel });
+  state.logger.snapshot(state.engine, 'start');
 
   hookEvents();
   updateHUD();
@@ -53,14 +59,30 @@ function startGame(mapConfig) {
 
 function hookEvents() {
   const e = state.engine;
-  e.on('turnChange', ({ faction }) => {
+  e.on('turnChange', ({ faction, turn, token }) => {
+    state.logger.log('turn-change', { faction, turn, token });
+    if (faction === 'red') {
+      state.logger.log('stance', { stance: chooseStance(e, 'red'), myPower: Math.round(forcePower(e, 'red')), enemyPower: Math.round(forcePower(e, 'blue')) });
+      state.logger.snapshot(e, 'ai-turn-start');
+    }
     updateHUD();
     state.renderer.render();
     if (faction === 'red') scheduleAI();
   });
-  e.on('gameOver', ({ winner }) => showOverlay(winner));
+  e.on('gameOver', ({ winner }) => {
+    state.logger.log('game-over', { winner });
+    state.logger.snapshot(e, 'game-over');
+    showOverlay(winner);
+  });
   e.on('move', ({ unit, from, to, path }) => {
+    state.logger.log('move', { unit: unit.id, faction: unit.faction, from, to, path });
     if (state.renderer) state.renderer.animateMove(unit, from, to, path);
+  });
+  e.on('attack', ({ attacker, defender, damage, distance, pilum }) => {
+    state.logger.log('attack', { attacker: attacker.id, defender: defender.id, damage, distance, pilum, defenderHp: defender.hp });
+  });
+  e.on('death', ({ unit }) => {
+    state.logger.log('death', { unit: unit.id, faction: unit.faction, type: unit.type });
   });
   e.on('playerTurnComplete', () => {
     setTimeout(() => {
@@ -146,7 +168,8 @@ function stepAI(token) {
 
   const unit = units[0];
   const rng = makeRng((token * 1000 + unit.col * 31 + unit.row * 7 + unit.hp) >>> 0);
-  const step = runAIStep(e, state.aiLevel, rng);
+  state.logger.log('ai-step-start', { unit: unit.id, type: unit.type, pos: [unit.col, unit.row] });
+  const step = runAIStep(e, state.aiLevel, rng, state.logger);
 
   updateHUD();
   state.renderer.render();
@@ -237,6 +260,17 @@ function bindControls() {
   });
   document.getElementById('restart-btn').addEventListener('click', () => startGame());
   document.getElementById('new-game').addEventListener('click', () => startGame());
+  document.getElementById('export-log').addEventListener('click', () => {
+    const data = state.logger.export();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'hex-legions-log-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    document.getElementById('export-log').textContent = 'Лог сохранён (' + data.eventCount + ' событий)';
+  });
   document.getElementById('ai-level').addEventListener('change', (ev) => {
     state.aiLevel = ev.target.value;
   });

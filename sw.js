@@ -1,5 +1,5 @@
 // Service Worker: кэширует статику для офлайн-запуска.
-const CACHE = 'ae-v2';
+const CACHE = 'ae-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,9 @@ const ASSETS = [
   './src/core/ai.js',
   './src/render/renderer.js',
   './src/render/icons.js',
+  './src/core/strategy.js',
+  './src/core/evaluate.js',
+  './src/core/logger.js',
   './data/units.json',
   './data/maps/skirmish-small.json',
 ];
