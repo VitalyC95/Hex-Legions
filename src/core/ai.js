@@ -1,4 +1,5 @@
 import { evaluate } from './evaluate.js';
+import { chooseStance, STANCES } from './strategy.js';
 
 export const AI_LEVELS = {
   easy:   { name: 'Лёгкий',  depth: 0, randomChance: 0.4 },
@@ -54,15 +55,15 @@ function postMoveAttack(c, unitId) {
   if (t) c.attackUnit(u, t, NEUTRAL_RNG);
 }
 
-function mm(engine, depth, alpha, beta, me) {
+function mm(engine, depth, alpha, beta, me, stance) {
   nodes++;
-  if (nodes > NODE_LIMIT) return evaluate(engine, me);
-  if (depth <= 0 || engine.gameOver) return evaluate(engine, me);
+  if (nodes > NODE_LIMIT) return evaluate(engine, me, stance);
+  if (depth <= 0 || engine.gameOver) return evaluate(engine, me, stance);
   const units = engine.getFactionUnits(engine.currentFaction).filter(u => u.canAct);
   if (units.length === 0) {
     const c = engine.clone();
     c.endTurn();
-    return mm(c, depth - 1, alpha, beta, me);
+    return mm(c, depth - 1, alpha, beta, me, stance);
   }
   const u = units[0];
   const list = acts(engine, u, 6);
@@ -70,7 +71,7 @@ function mm(engine, depth, alpha, beta, me) {
     const c = engine.clone();
     const u2 = c.units.find(x => x.id === u.id);
     if (u2) { u2.hasMoved = true; u2.hasAttacked = true; }
-    return mm(c, depth, alpha, beta, me);
+    return mm(c, depth, alpha, beta, me, stance);
   }
   const maxing = engine.currentFaction === me;
   let best = maxing ? -Infinity : Infinity;
@@ -78,7 +79,7 @@ function mm(engine, depth, alpha, beta, me) {
     const c = engine.clone();
     apply(c, u.id, a);
     if (a.kind === 'move') postMoveAttack(c, u.id);
-    const v = mm(c, depth - 1, alpha, beta, me);
+    const v = mm(c, depth - 1, alpha, beta, me, stance);
     if (maxing) {
       if (v > best) best = v;
       if (best > alpha) alpha = best;
@@ -99,6 +100,7 @@ function choose(engine, unit, depth, rng, randChance) {
     if (r.kind === 'attack') return { action: 'attack', target: r.target };
     return { action: 'move', col: r.col, row: r.row };
   }
+  const stance = chooseStance(engine, 'red');
   let best = list[0];
   let bestV = -Infinity;
   for (const a of list) {
@@ -106,7 +108,7 @@ function choose(engine, unit, depth, rng, randChance) {
     const c = engine.clone();
     apply(c, unit.id, a);
     if (a.kind === 'move') postMoveAttack(c, unit.id);
-    const v = mm(c, depth, -Infinity, Infinity, 'red');
+    const v = mm(c, depth, -Infinity, Infinity, 'red', stance);
     if (v > bestV) { bestV = v; best = a; }
   }
   if (best.kind === 'attack') return { action: 'attack', target: best.target };
